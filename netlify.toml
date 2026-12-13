@@ -1,0 +1,16 @@
+# Netlify builds the Angular frontend that lives in ./frontend.
+# The backend (ASP.NET) is deployed separately on Render.
+
+[build]
+  base = "frontend"
+  command = "npm ci && npm run build"
+  publish = "dist/frontend/browser"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Single-page app: serve index.html for any route so /register, /books, etc. load directly.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
