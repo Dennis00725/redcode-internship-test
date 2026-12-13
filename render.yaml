@@ -9,3 +9,8 @@ services:
         value: Production
       - key: ASPNETCORE_URLS
         value: http://0.0.0.0:10000
+      # PostgreSQL connection string. Without it the backend falls back to SQLite (app.db),
+      # which lives on Render's temporary disk and is wiped on every restart or deploy.
+      # Set the real value in the Render dashboard (Environment tab); do not commit it.
+      - key: DATABASE_URL
+        sync: false
