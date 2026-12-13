@@ -1,4 +1,5 @@
 import { Component } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
@@ -85,8 +86,10 @@ import { CommonModule } from '@angular/common';
                 </small>
               </div>
             </div>
-            <button class="btn btn-success w-100" (click)="register()">
-              <i class="fas fa-user-plus me-1"></i>Create Account
+            <button class="btn btn-success w-100" [disabled]="loading" (click)="register()">
+              <span *ngIf="loading" class="spinner-border spinner-border-sm me-1"></span>
+              <i *ngIf="!loading" class="fas fa-user-plus me-1"></i>
+              {{ loading ? 'Creating account… (server may take up to a minute to wake)' : 'Create Account' }}
             </button>
             <p class="text-center mt-3">
               Already have an account? <a routerLink="/login">Login</a>
@@ -102,6 +105,7 @@ export class RegisterComponent {
   password = '';
   error = '';
   submitted = false;
+  loading = false;
   strength = 0;
 
   constructor(
@@ -140,11 +144,36 @@ export class RegisterComponent {
 
   register() {
     this.submitted = true;
-    if (!this.username || this.password.length < 6) return;
+    this.error = '';
+    if (!this.username || this.password.length < 6 || this.loading) return;
 
+    this.loading = true;
     this.auth.register(this.username, this.password).subscribe({
       next: () => this.router.navigate(['/books']),
-      error: (e) => (this.error = e.error || 'Registration failed.'),
+      error: (e: HttpErrorResponse) => {
+        this.loading = false;
+        this.error = this.messageFrom(e);
+      },
     });
+  }
+
+  // The API returns a plain string for "username taken" but a ProblemDetails
+  // object for validation errors, and no response at all on network failure
+  // (or a cold-starting Render instance). Map each case to readable text.
+  private messageFrom(e: HttpErrorResponse): string {
+    if (e.status === 0) {
+      return 'Could not reach the server. It may be waking up, please try again in a moment.';
+    }
+    if (typeof e.error === 'string' && e.error.trim()) {
+      return e.error;
+    }
+    const errors = e.error?.errors;
+    if (errors && typeof errors === 'object') {
+      const first = Object.values(errors).flat()[0];
+      if (typeof first === 'string') return first;
+    }
+    return e.status >= 500
+      ? 'Server error while creating your account. Please try again.'
+      : 'Registration failed.';
   }
 }
