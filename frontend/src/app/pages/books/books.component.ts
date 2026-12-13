@@ -1,5 +1,5 @@
 import { Component, OnInit } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { ToastService } from '../../core/toast.service';
@@ -911,22 +911,36 @@ export class BooksComponent implements OnInit {
     this.loading = true;
 
     if (this.editing) {
-      this.http.put(`${this.api}/${this.editId}`, this.form).subscribe(() => {
-        this.load();
-        this.showForm = false;
-        this.submitted = false;
-        this.loading = false;
-        this.toast.show('Book updated successfully!');
+      this.http.put(`${this.api}/${this.editId}`, this.form).subscribe({
+        next: () => {
+          this.load();
+          this.showForm = false;
+          this.submitted = false;
+          this.loading = false;
+          this.toast.show('Book updated successfully!');
+        },
+        error: (e: HttpErrorResponse) => this.showError('update', e),
       });
     } else {
-      this.http.post(this.api, this.form).subscribe(() => {
-        this.load();
-        this.showForm = false;
-        this.submitted = false;
-        this.loading = false;
-        this.toast.show('Book added successfully!');
+      this.http.post(this.api, this.form).subscribe({
+        next: () => {
+          this.load();
+          this.showForm = false;
+          this.submitted = false;
+          this.loading = false;
+          this.toast.show('Book added successfully!');
+        },
+        error: (e: HttpErrorResponse) => this.showError('save', e),
       });
     }
+  }
+
+  private showError(action: string, e: HttpErrorResponse) {
+    this.loading = false;
+    const detail = e.status === 0
+      ? 'the server did not respond (it may be waking up)'
+      : `server responded ${e.status}`;
+    this.toast.show(`Could not ${action} the book: ${detail}.`, 'danger');
   }
 
   confirmDelete(book: Book) {
@@ -937,12 +951,15 @@ export class BooksComponent implements OnInit {
   deleteConfirmed() {
     if (!this.bookToDelete) return;
     this.loading = true;
-    this.http.delete(`${this.api}/${this.bookToDelete.id}`).subscribe(() => {
+    this.http.delete(`${this.api}/${this.bookToDelete.id}`).subscribe({
+      error: (e: HttpErrorResponse) => this.showError('delete', e),
+      next: () => {
       this.load();
       this.loading = false;
       this.showModal = false;
       this.bookToDelete = null;
       this.toast.show('Book deleted!', 'danger');
+      },
     });
   }
 
